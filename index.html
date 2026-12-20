@@ -196,7 +196,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const K={EL:['English Lit','#ff9a8f'],EN:['English','#ffc2b8'],MT:['Maltese','#ffd76a'],MA:['Maths','#8ccaff'],IT:['Italian','#a6e9aa'],PH:['Physics','#c0a8ff'],BU:['Business','#ffc995'],RE:['Religion','#f9b3dc'],ENV:['Environment','#93e3d4'],C3:['C3 (ICT)','#d3dbe6'],L:['Lesson','#a9c4e0'],D:['Dance','#e0b8ff'],T:['Travel','#d8d8de'],X:['Exam','#ff3b30'],P:['My plans','#5ac8fa'],EV:['Event','#ffb347'],BD:['Birthday','#ff8fc7'],TR:['Trip / travel','#4dd0c4'],AP:['Appointment','#9b8cff'],SO:['Friends','#f7a072'],SP:['Sport','#7ed957']};
 const PERS=['P','EV','BD','TR','AP','SO','SP'];
-const STUDY_ON=false,LSTART=new Date(2026,11,21),LEND=new Date(2027,1,22);
+const STUDY_ON=true,LSTART=new Date(2026,11,21),LEND=new Date(2027,1,22);
 const KS=Object.keys(K);
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -206,9 +206,10 @@ const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
 const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const wd=d=>(d.getDay()+6)%7;
 const fmt=t=>{let[h,m]=t.split(':').map(Number);const s=h>=12?'pm':'am';h=h%12||12;return h+':'+pad(m)+s};
+const addm=(t,m)=>{let[h,mm]=t.split(':').map(Number);mm+=h*60+m;return pad(Math.floor(mm/60))+':'+pad(mm%60)};
 const E=(s,e,k,t,n)=>({s,e,k,t:t||K[k][0],n:n||''});
 /* ---- the original plan ---- */
-const START=new Date(2027,0,4),P2=new Date(2027,0,25),MOCK=new Date(2027,1,10),END=new Date(2027,5,30);
+const START=new Date(2027,0,8),P2=new Date(2027,0,25),MOCK=new Date(2027,1,10),END=new Date(2027,5,30);
 const tr=(s,e,h)=>E(s,e,'T',h?'Travel home':'Travel');
 const lessons=(w,maltWeek)=>[
  [tr('16:10','16:30'),E('16:30','18:00','L','Physics lesson','In person'),tr('18:00','18:20',1)],
@@ -216,32 +217,39 @@ const lessons=(w,maltWeek)=>[
  maltWeek?[E('15:30','17:30','L','Maths lesson','In person, straight from school'),tr('17:30','17:50',1),E('18:30','19:30','L','Maltese lesson','Online')]
  :[E('15:30','17:30','L','Maths lesson','In person, straight from school'),tr('17:30','17:50',1),tr('18:40','19:00'),E('19:00','21:00','D','Dance'),tr('21:00','21:20',1)],
  [E('16:30','17:30','L','Business lesson','Online')],[],[],[]][w];
+const WE=[['10:30','11:30'],['11:40','12:40'],['12:50','13:50'],['14:30','15:30'],['15:40','16:40'],['16:50','17:50']];
 const study=(w,p,maltWeek)=>{const f=p==1,c=(a,b)=>f?a:b;return[
- [E('18:45','19:30',c('EL','EL'),0,c('Poetry and set texts','Past paper essay')),E('19:45','20:30',c('MA','RE'),0,c('Topic practice','Key topics and notes'))],
- [E('16:20','16:55',c('IT','BU'),0,c('Vocab and grammar','Key terms and definitions'))],
- maltWeek?[E('19:45','20:30',c('PH','MT'),0,c("Revise this week's lesson",'Essay practice'))]:[],
- [E('17:45','18:45','EN',0,c('Essay writing','Past paper')),E('19:00','20:00',c('MT','MA'),0,c('Grammar and comprehension','Past paper')),E('20:15','21:00',c('RE','IT'),0,'Revision notes')],
- [E('16:20','17:20',c('PH','EL'),0,c('Topic questions','Quotes and themes')),E('17:35','18:35',c('ENV','PH'),0,c('Notes and diagrams','Past paper questions')),E('19:30','20:30',c('MA','ENV'),0,c('Past paper questions','Past paper'))],
- [E('10:00','11:00',c('EL','EN'),0,c('Novel and drama','Comprehension and oral practice')),E('11:15','12:15',c('IT','MT'),0,c('Reading and writing','Essay and past paper')),E('15:00','16:00',c('BU','MA'),0,c('Topic notes','Timed past paper')),E('16:15','17:15',c('MA','BU'),0,c('Weak topics','Past paper'))],
- [E('10:00','11:00','PH',0,c('Calculations practice','Timed past paper')),E('11:15','12:15',c('MT','IT'),0,c('Essay writing','Past paper and oral prep')),E('15:00','16:00',c('EN','RE'),0,c('Reading and comprehension','Practice answers')),E('16:15','16:45','C3',0,'Theory recap')]][w]};
+ [E('18:40','19:25','RE',0,c('Key topics and notes','Past paper')),E('20:15','21:00',c('ENV','BU'),0,c('Notes and diagrams','Key terms and definitions'))],
+ [E('16:20','16:55','IT',0,'Vocab and grammar')],
+ maltWeek?[E('20:15','21:00',c('BU','RE'),0,c('Topic notes','Practice answers'))]:[],
+ [E('17:45','18:30',c('IT','BU'),0,c('Reading and writing','Past paper')),E('18:40','19:25',c('C3','ENV'),0,c('Theory recap','Notes and diagrams')),E('20:15','21:00',c('RE','IT'),0,c('Revision notes','Past paper'))],
+ (()=>{const S=['16:30','17:30','17:40','18:40','18:50','19:30','20:15','21:15'],sub=f?[['MA','Topic practice'],['PH','Topic questions'],['EL','Poetry and set texts'],['MT','Grammar and comprehension']]:[['EL','Past paper'],['MT','Past paper'],['MA','Past paper'],['EN','Past paper']];return sub.map((x,i)=>E(S[i*2],S[i*2+1],x[0],0,x[1]))})(),
+ (()=>{const sub=f?[['EN','Essay writing'],['MA','Weak topics'],['PH','Calculations practice'],['EL','Novel and drama'],['MT','Essay writing'],['ENV','Notes and diagrams']]:[['EL','Essay practice'],['EN','Past paper'],['MT','Past paper'],['MA','Timed past paper'],['PH','Past paper'],['RE','Practice answers']];return sub.map((x,i)=>E(WE[i][0],WE[i][1],x[0],0,x[1]))})(),
+ (()=>{const sub=f?[['PH','Past paper questions'],['EN','Reading and comprehension'],['MA','Past paper questions'],['EL','Quotes and themes'],['BU','Topic notes'],['IT','Reading and writing']]:[['MT','Essay writing'],['EN','Oral practice'],['PH','Timed past paper'],['MA','Weak topics'],['C3','Theory recap'],['ENV','Past paper']];return sub.map((x,i)=>E(WE[i][0],WE[i][1],x[0],0,x[1]))})()][w]};
 const X=(s,e,t)=>E(s,e,'X',t);
 const MOCKS={
  '2027-02-10':[E('18:00','18:30','EL',0,'Light read of quotes only')],
- '2027-02-11':[X('08:40','10:40','English Literature exam'),X('11:00','13:00','English exam'),E('17:45','18:45','MT',0,'Essay plans'),E('19:00','20:00','MT',0,'Past paper skim')],
- '2027-02-12':[X('08:40','10:40','Maltese exam'),E('17:00','18:00','RE',0,'Key topics')],
- '2027-02-13':[E('10:00','11:00','RE',0,'Past paper'),E('11:15','12:15','BU',0,'Past paper'),E('15:00','16:00','RE',0,'Weak topics'),E('16:15','17:15','BU',0,'Key terms')],
- '2027-02-14':[E('10:00','11:00','MA',0,'Past paper'),E('11:15','12:15','BU',0,'Weak topics'),E('15:00','16:00','RE',0,'Final notes'),E('16:15','17:00','C3',0,'Theory recap')],
- '2027-02-15':[E('18:45','19:30','RE',0,'Quick recap'),E('19:45','20:30','BU',0,'Quick recap')],
+ '2027-02-11':[X('08:40','10:40','English Literature exam'),X('11:00','13:00','English exam'),E('17:45','18:30','MT',0,'Essay plans'),E('18:40','19:25','MT',0,'Past paper skim')],
+ '2027-02-12':[X('08:40','10:40','Maltese exam'),E('16:30','17:30','RE',0,'Key topics'),E('17:40','18:40','BU',0,'Key terms')],
+ '2027-02-13':[E('10:30','11:30','RE',0,'Past paper'),E('11:40','12:40','BU',0,'Past paper'),E('12:50','13:50','MA',0,'Past paper'),E('14:30','15:30','RE',0,'Weak topics'),E('15:40','16:40','BU',0,'Weak topics'),E('16:50','17:50','C3',0,'Theory recap')],
+ '2027-02-14':[E('10:30','11:30','MA',0,'Past paper'),E('11:40','12:40','MA',0,'Weak topics'),E('12:50','13:50','RE',0,'Final notes'),E('14:30','15:30','BU',0,'Final notes'),E('15:40','16:40','C3',0,'Practice questions'),E('16:50','17:50','MA',0,'Formulas')],
+ '2027-02-15':[E('18:40','19:25','RE',0,'Quick recap'),E('20:15','21:00','BU',0,'Quick recap')],
  '2027-02-16':[X('08:40','10:40','Religion exam'),X('11:00','13:00','Business exam'),E('16:20','16:55','MA',0,'Formulas and methods')],
  '2027-02-17':[X('08:40','10:40','Maths exam'),X('11:00','11:45','ICT C3 exam'),E('18:00','18:30','IT',0,'Vocab and grammar')],
- '2027-02-18':[X('11:00','13:00','Italian exam'),E('17:45','18:45','PH',0,'Past paper'),E('19:00','20:00','PH',0,'Formulas and weak topics'),E('20:15','21:00','ENV',0,'Light skim')],
- '2027-02-19':[X('08:40','10:40','Physics exam'),E('17:00','18:00','ENV',0,'Notes')],
- '2027-02-20':[E('10:00','11:00','ENV',0,'Past paper'),E('11:15','12:15','ENV',0,'Weak topics')],
- '2027-02-21':[E('10:00','11:00','ENV',0,'Final recap')],
+ '2027-02-18':[X('11:00','13:00','Italian exam'),E('17:45','18:30','PH',0,'Past paper'),E('18:40','19:25','PH',0,'Formulas and weak topics'),E('20:15','21:00','ENV',0,'Light skim')],
+ '2027-02-19':[X('08:40','10:40','Physics exam'),E('16:30','17:30','ENV',0,'Notes')],
+ '2027-02-20':[E('10:30','11:30','ENV',0,'Past paper'),E('11:40','12:40','ENV',0,'Weak topics')],
+ '2027-02-21':[E('10:30','11:30','ENV',0,'Final recap')],
  '2027-02-22':[X('08:40','10:40','Environment exam')]};
 let flip=false;
-const maltWeekOf=d=>((Math.floor((d-START)/6048e5)%2+2)%2==0)!==flip;
-function base(k){const d=parse(k);const w=wd(d),mw=maltWeekOf(d);let l=d>=LSTART&&d<=LEND?lessons(w,mw):[];
+const maltWeekOf=d=>((Math.floor((d-new Date(2027,0,4))/6048e5)%2+2)%2==0)!==flip;
+const OFF=['2026-12-23','2026-12-24','2026-12-25','2026-12-31','2027-01-01'],NOLES=['2026-12-24','2026-12-25','2026-12-31','2027-01-01'],HS0=new Date(2026,11,21),HE0=new Date(2027,0,7);
+const ROT=[['MA','Topic practice'],['EL','Set texts'],['PH','Topic questions'],['EN','Essay writing'],['MT','Grammar and comprehension'],['RE','Key topics'],['MA','Weak topics'],['PH','Calculations practice'],['EL','Quotes and themes'],['MT','Essay writing'],['EN','Reading and comprehension'],['IT','Vocab and grammar'],['BU','Topic notes'],['ENV','Notes and diagrams'],['C3','Theory recap']];
+const HOL={};{let n=0;for(let d=new Date(HS0);d<=HE0;d=add(d,1)){const k=key(d);if(OFF.includes(k))continue;const w=wd(d),mw=maltWeekOf(d);const busy=lessons(w,mw).map(x=>[x.s,x.e]);
+ const slots=WE.filter(([s,e])=>!busy.some(([bs,be])=>s<be&&addm(e,15)>bs));HOL[k]=slots.map(([s,e])=>{const r=ROT[n++%ROT.length];return E(s,e,r[0],0,'Holiday · '+r[1])})}}
+function base(k){const d=parse(k);const w=wd(d),mw=maltWeekOf(d);let l=d>=LSTART&&d<=LEND&&!NOLES.includes(k)?lessons(w,mw):[];
+ if(STUDY_ON&&HOL[k])return[...l,...HOL[k]];
+ if(OFF.includes(k))return l;
  if(MOCKS[k]){const m=MOCKS[k].filter(x=>STUDY_ON||x.k=='X');return[...l,...m]}
  if(!STUDY_ON||d<START||d>MOCK)return l;
  return[...l,...study(w,d<P2?1:2,mw)]}
