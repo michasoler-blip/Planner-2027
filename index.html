@@ -177,6 +177,11 @@ body.warm .sheet{background-color:#f6efe7}
 <label class="sw"><input type="checkbox" id="s-warm"> Warm beige look (untick for frosted glass)</label>
 <label class="sw"><input type="checkbox" id="flip"> Swap Wednesday weeks (the week of 4 Jan is set as a Maltese lesson week)</label>
 <div id="savenote" class="muted">Connecting…</div>
+<h2 style="margin-top:18px">Sync between your iPad and phone</h2>
+<div id="sync-off"><p class="muted" style="margin:4px 0 8px">Paste your sync key on each device. Your entries are kept in a private file on your GitHub account, never in the public planner.</p>
+<div class="addrow"><input id="sync-key" type="password" autocomplete="off" placeholder="Paste your sync key" aria-label="Sync key"><button class="pill pri" id="sync-go" type="button">Connect</button></div></div>
+<div id="sync-on" style="display:none"><div class="row" style="margin-top:6px"><button class="pill" id="sync-now" type="button">Sync now</button><button class="pill" id="sync-stop" type="button">Disconnect this device</button></div></div>
+<div id="syncnote" class="muted" style="margin-top:6px"></div>
 </section>
 </main>
 </div>
@@ -269,7 +274,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const LS='lifeplan27';
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({ov,dn,logs,todos,goals,set,flip}))}catch(e){}}
 function lsLoad(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){({ov={},dn={},logs={},todos={},goals={}}=v);set={...set,...(v.set||{})};flip=!!v.flip}}catch(e){}}
-async function put(path,val){if(db){try{if(val==null)await db.doc(path).delete();else await db.doc(path).set(val)}catch(e){note('Couldn’t save that change. Check your connection.')}}else lsSave()}
+async function put(path,val){if(db){try{if(val==null)await db.doc(path).delete();else await db.doc(path).set(val)}catch(e){note('Couldn’t save that change. Check your connection.')}}else{lsSave();touch(path)}}
 function saveDay(k,list){const plain=list?list.map(({s,e,k:kk,t,n})=>({s,e,k:kk,t,n})):null;if(plain)ov[k]={items:plain};else delete ov[k];render();put('days/'+k,plain?{date:k,items:plain}:null)}
 function toggle(k,x){const a=(dn[k]||[]).slice(),id=iid(x),j=a.indexOf(id);if(j<0)a.push(id);else a.splice(j,1);dn[k]=a;render();put('done/'+k,{date:k,ids:a})}
 const lg=k=>logs[k]||{};
@@ -422,7 +427,7 @@ function render(){const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selec
  const c=view=='cal';$('head').style.display=view=='home'?'none':'';for(const id of['prev','next','calseg','go-today','addb'])$(id).style.display=c?'':'none';
  document.querySelectorAll('[data-cv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cv==cv));
  $('view').innerHTML=view=='home'?vHome():c?vCal():view=='habits'?vHabits():view=='study'?vStudy():view=='health'?vHealth():view=='mind'?vMind():view=='todo'?vTodo():vGoals();
- $('settings').style.display=view=='health'?'':'none';
+ $('settings').style.display=view=='health'||view=='home'?'':'none';
  $('flip').checked=flip;$('s-warm').checked=!!set.warm;$('s-water').value=set.water;$('s-steps').value=set.steps;$('s-sleep').value=set.sleep;$('s-work').value=set.work;$('s-bed').value=set.bedBy;
  if(fid&&$(fid)&&$(fid)!==ae&&$('view').contains($(fid))){const e=$(fid);e.focus();try{if(pos!=null)e.setSelectionRange(pos,pos)}catch(x){}}}
 /* ---- calendar editing ---- */
@@ -493,11 +498,49 @@ $('go-today').onclick=()=>{sel=TODAY();cur=new Date();render()};
 $('addb').onclick=()=>openEd(sel,null);
 document.addEventListener('keydown',e=>{if(view!='cal'||e.target.closest('input,textarea,select,dialog'))return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
 addEventListener('claude:export',e=>{const rows=[];for(let d=START;d<=new Date(2027,1,22);d=add(d,1)){const k=key(d);items(k).forEach(x=>rows.push({Date:k,Start:x.s,End:x.e,What:x.t,Notes:x.n,Done:isDone(k,x)?'yes':''}))}e.detail.setRows('#view',rows)});
+/* ---- sync between devices through a secret GitHub gist ---- */
+const SK='lifeplan27-sync',GDESC='Life planner 2027 data',GFILE='planner.json';
+let mt={},syn={tok:'',gid:'',last:0},syncT=null,syncing=false;
+try{const v=JSON.parse(localStorage.getItem(SK)||'null');if(v){syn={...syn,...v.syn};mt=v.mt||{}}}catch(e){}
+const synSave=()=>{try{localStorage.setItem(SK,JSON.stringify({syn,mt}))}catch(e){}};
+function touch(path){mt[path]=Date.now();synSave();if(syn.tok){clearTimeout(syncT);syncT=setTimeout(syncNow,2500)}}
+function toDocs(){const D={};for(const k in ov)D['days/'+k]={date:k,items:ov[k].items};for(const k in dn)D['done/'+k]={date:k,ids:dn[k]};for(const k in logs)if(logs[k])D['log/'+k]=logs[k];for(const k in todos)D['todos/'+k]=todos[k];for(const k in goals)D['goals/'+k]=goals[k];D['settings/main']={...set,flip};return D}
+function fromDocs(D){ov={};dn={};logs={};todos={};goals={};for(const p in D){const v=D[p];if(v==null)continue;const i=p.indexOf('/'),c=p.slice(0,i),k=p.slice(i+1);
+ if(c=='days')ov[k]={items:v.items||[]};else if(c=='done')dn[k]=v.ids||[];else if(c=='log')logs[k]=v;else if(c=='todos')todos[k]=v;else if(c=='goals')goals[k]=v;else if(p=='settings/main'){set={...set,...v};flip=!!v.flip}}}
+async function gh(path,opt){const r=await fetch('https://api.github.com'+path,{...(opt||{}),headers:{Authorization:'token '+syn.tok,Accept:'application/vnd.github+json','Content-Type':'application/json'}});if(!r.ok)throw new Error(r.status);return r.json()}
+async function findGist(){for(let pg=1;pg<6;pg++){const a=await gh('/gists?per_page=100&page='+pg);const g=a.find(x=>x.description==GDESC&&x.files&&x.files[GFILE]);if(g)return g.id;if(a.length<100)break}return ''}
+async function syncNow(){if(!syn.tok||syncing)return;syncing=true;synNote('Syncing…');
+ try{let R={docs:{},mt:{}};
+  if(!syn.gid)syn.gid=await findGist();
+  if(syn.gid){const g=await gh('/gists/'+syn.gid);let f=g.files[GFILE];let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();try{R=JSON.parse(txt)}catch(e){}}
+  const L=toDocs();for(const p in mt)if(!(p in L))L[p]=null;
+  const M={},MT={};let changedRemote=false,changedLocal=false;
+  for(const p of new Set([...Object.keys(L),...Object.keys(R.docs||{})])){const lt=mt[p]||0,rt=(R.mt||{})[p]||0;
+   if(rt>lt||(rt===lt&&L[p]==null&&(R.docs||{})[p]!=null)){M[p]=R.docs[p];MT[p]=rt;changedLocal=true}else{M[p]=L[p];MT[p]=lt;if(JSON.stringify(L[p])!==JSON.stringify((R.docs||{})[p])||lt!==rt)changedRemote=true}}
+  for(const p in M)if(M[p]==null&&!MT[p])delete M[p];
+  mt=MT;if(changedLocal){fromDocs(M);lsSave();render()}
+  const body=JSON.stringify({files:{[GFILE]:{content:JSON.stringify({docs:M,mt:MT})}}});
+  if(!syn.gid){const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:JSON.stringify({docs:M,mt:MT})}}})});syn.gid=g.id}
+  else if(changedRemote)await gh('/gists/'+syn.gid,{method:'PATCH',body});
+  syn.last=Date.now();synSave();synNote()}
+ catch(e){synNote(String(e.message)=='401'?'That sync key didn’t work. Check it and paste it again.':'Couldn’t sync just now (are you online?). It will try again.')}
+ syncing=false}
+function synNote(t){const el=document.getElementById('syncnote');if(!el)return;if(t){el.textContent=t;return}
+ if(!syn.tok){el.textContent='Not connected. Your entries are only on this device.';return}
+ const d=new Date(syn.last);el.textContent=syn.last?'Synced at '+d.getHours()+':'+pad(d.getMinutes())+'. Changes appear on your other devices when you open the planner there.':'Connected.'}
+function syncUI(){const on=!!syn.tok;document.getElementById('sync-off').style.display=on?'none':'';document.getElementById('sync-on').style.display=on?'':'none';synNote()}
+document.addEventListener('click',e=>{const id=e.target.id;
+ if(id=='sync-go'){const v=document.getElementById('sync-key').value.trim();if(!v)return;syn.tok=v;syn.gid='';document.getElementById('sync-key').value='';synSave();syncUI();syncNow()}
+ if(id=='sync-now')syncNow();
+ if(id=='sync-stop'){syn={tok:'',gid:'',last:0};synSave();syncUI()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')syncNow()});
+setInterval(()=>{if(document.visibilityState=='visible')syncNow()},60000);
+
 /* ---- start ---- */
 const hot=window.claude&&window.claude.hot;
 function start(s){if(s&&s.view){view=s.view;cv=s.cv||'month';sel=s.sel||sel;cur=parse(sel)}render();
  if(hot)hot.snapshot(()=>({view,cv,sel}));
- const fall=()=>{lsLoad();render();note('Everything you enter is saved on this iPad, in this browser.')};
+ const fall=()=>{lsLoad();render();note('');syncUI();syncNow()};
  const use=window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null);
  const tm=setTimeout(()=>{if(!db)fall()},10000);
  const coll=(name,fn)=>db.collection(name).onSnapshot(sn=>{const o={};sn.docs.forEach(d=>fn(o,d));return o},()=>{});
