@@ -194,7 +194,9 @@ body.warm .sheet{background-color:#f6efe7}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const K={EL:['English Lit','#ff9a8f'],EN:['English','#ffc2b8'],MT:['Maltese','#ffd76a'],MA:['Maths','#8ccaff'],IT:['Italian','#a6e9aa'],PH:['Physics','#c0a8ff'],BU:['Business','#ffc995'],RE:['Religion','#f9b3dc'],ENV:['Environment','#93e3d4'],C3:['C3 (ICT)','#d3dbe6'],L:['Lesson','#b8b8c2'],D:['Dance','#e0b8ff'],T:['Travel','#d8d8de'],X:['Exam','#ff3b30'],P:['My plans','#5ac8fa']};
+const K={EL:['English Lit','#ff9a8f'],EN:['English','#ffc2b8'],MT:['Maltese','#ffd76a'],MA:['Maths','#8ccaff'],IT:['Italian','#a6e9aa'],PH:['Physics','#c0a8ff'],BU:['Business','#ffc995'],RE:['Religion','#f9b3dc'],ENV:['Environment','#93e3d4'],C3:['C3 (ICT)','#d3dbe6'],L:['Lesson','#a9c4e0'],D:['Dance','#e0b8ff'],T:['Travel','#d8d8de'],X:['Exam','#ff3b30'],P:['My plans','#5ac8fa'],EV:['Event','#ffb347'],BD:['Birthday','#ff8fc7'],TR:['Trip / travel','#4dd0c4'],AP:['Appointment','#9b8cff'],SO:['Friends','#f7a072'],SP:['Sport','#7ed957']};
+const PERS=['P','EV','BD','TR','AP','SO','SP'];
+const STUDY_ON=false,LSTART=new Date(2026,11,21),LEND=new Date(2027,1,22);
 const KS=Object.keys(K);
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -239,9 +241,9 @@ const MOCKS={
  '2027-02-22':[X('08:40','10:40','Environment exam')]};
 let flip=false;
 const maltWeekOf=d=>((Math.floor((d-START)/6048e5)%2+2)%2==0)!==flip;
-function base(k){const d=parse(k);if(d<START||d>END)return[];const w=wd(d),mw=maltWeekOf(d);let l=lessons(w,mw);
- if(MOCKS[k]){return[...l,...MOCKS[k]]}
- if(d>MOCK)return l;
+function base(k){const d=parse(k);const w=wd(d),mw=maltWeekOf(d);let l=d>=LSTART&&d<=LEND?lessons(w,mw):[];
+ if(MOCKS[k]){const m=MOCKS[k].filter(x=>STUDY_ON||x.k=='X');return[...l,...m]}
+ if(!STUDY_ON||d<START||d>MOCK)return l;
  return[...l,...study(w,d<P2?1:2,mw)]}
 
 /* ---- state ---- */
@@ -347,15 +349,15 @@ function vCal(){if(cv=='day'){$('title').textContent=dlong(sel);return `<div cla
   let h='<div class="g2">';for(let i=0;i<7;i++){const d=add(m,i),k=key(d);h+=dayBox(k,DN[d.getDay()],k==tk?' today':'')}return h+'</div>'}
  if(cv=='year'){const y=cur.getFullYear(),tk=TODAY();$('title').textContent=String(y);let h='<div class="year">';
   for(let m=0;m<12;m++){const f=new Date(y,m,1),off=wd(f),dim=new Date(y,m+1,0).getDate();h+=`<div class="ym card"><h3><button data-mon="${m}">${MON[m]}</button></h3><div class="yg">${DOW.map(x=>'<b>'+x[0]+'</b>').join('')}${'<span></span>'.repeat(off)}`;
-   for(let d=1;d<=dim;d++){const k=key(new Date(y,m,d)),it=items(k);const ex=it.some(x=>x.k=='X'),st=it.some(x=>STUDY(x.k)),pl=it.some(x=>x.k=='P');h+=`<button data-day="${k}" class="${k==tk?'td ':''}${ex?'ex ':''}${pl?'pl ':st?'st':''}" aria-label="${d} ${MON[m]}">${d}</button>`}
-   h+='</div></div>'}return h+'</div><p class="muted">Dots show study days, blue dots your own plans, red numbers exam days. Tap a day to open it.</p>'}
+   for(let d=1;d<=dim;d++){const k=key(new Date(y,m,d)),it=items(k);const ex=it.some(x=>x.k=='X'),st=it.some(x=>STUDY(x.k)),pl=it.some(x=>PERS.includes(x.k));h+=`<button data-day="${k}" class="${k==tk?'td ':''}${ex?'ex ':''}${pl?'pl ':st?'st':''}" aria-label="${d} ${MON[m]}">${d}</button>`}
+   h+='</div></div>'}return h+'</div><p class="muted">Dots show study days, blue dots your own events, red numbers exam days. Tap a day to open it.</p>'}
  $('title').textContent=MON[cur.getMonth()]+' '+cur.getFullYear();
  const f=new Date(cur.getFullYear(),cur.getMonth(),1),g=add(f,-wd(f)),tk=TODAY();
  let h='<div class="month card"><div class="dow">'+DOW.map(x=>'<div>'+x+'</div>').join('')+'</div><div class="mg">';
  for(let i=0;i<42;i++){const d=add(g,i),k=key(d);if(i==35&&d.getMonth()!=cur.getMonth())break;
-  const it=items(k).filter(x=>!LT(x.k)),st=it.filter(x=>STUDY(x.k)),done=st.filter(x=>isDone(k,x)).length;
+  const it=items(k).filter(x=>x.k!='T'),st=it.filter(x=>STUDY(x.k)),done=st.filter(x=>isDone(k,x)).length;
   h+=`<button class="cell${d.getMonth()!=cur.getMonth()?' out':''}${k==tk?' td':''}" data-day="${k}" aria-label="${d.getDate()} ${MON[d.getMonth()]}"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(x=>`<span class="mp${x.k=='X'?' xx':''}${isDone(k,x)?' dn':''}" style="background:${col(x)}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3} more</span>`:''}<span class="dots">${it.slice(0,5).map(x=>`<i style="background:${col(x)}"></i>`).join('')}</span>${st.length?`<span class="prog"><i style="width:${done/st.length*100}%"></i></span>`:''}</button>`}
- return h+'</div></div>'}
+ return h+'</div></div><div class="chips" style="margin-top:12px">'+[...PERS,'L','D','X'].map(k=>`<span class="pill sm"><i style="width:9px;height:9px;border-radius:50%;background:${K[k][1]};display:inline-block"></i>${K[k][0]}</span>`).join('')+'</div>'}
 function vStudy(){$('title').textContent='Study & mocks';const ex=[];for(const k in MOCKS)MOCKS[k].forEach(x=>{if(x.k=='X')ex.push([k,x])});
  const t=today0(),cnt={},dne={};for(let d=START;d<=new Date(2027,1,22);d=add(d,1)){const k=key(d);items(k).filter(x=>STUDY(x.k)).forEach(x=>{cnt[x.k]=(cnt[x.k]||0)+1;if(isDone(k,x))dne[x.k]=(dne[x.k]||0)+1})}
  const all=Object.values(cnt).reduce((a,b)=>a+b,0),alld=Object.values(dne).reduce((a,b)=>a+b,0);
@@ -420,8 +422,8 @@ let ed=null;
 function openDlg(){$('dlg').setAttribute('open','');$('dlgbg').style.display='block'}
 function closeDlg(){$('dlg').removeAttribute('open');$('dlgbg').style.display='none'}
 $('dlgbg').onclick=closeDlg;
-$('f-kind').innerHTML=KS.map(k=>`<option value="${k}">${K[k][0]}</option>`).join('');
-function openEd(k,i){ed={k,i};const x=i==null?{s:'17:00',e:'18:00',k:'P',t:'',n:''}:items(k).find(y=>y.i==i);
+$('f-kind').innerHTML='<optgroup label="My events">'+PERS.map(k=>`<option value="${k}">${K[k][0]}</option>`).join('')+'</optgroup><optgroup label="School">'+KS.filter(k=>!PERS.includes(k)).map(k=>`<option value="${k}">${K[k][0]}</option>`).join('')+'</optgroup>';
+function openEd(k,i){ed={k,i};const x=i==null?{s:'17:00',e:'18:00',k:'EV',t:'',n:''}:items(k).find(y=>y.i==i);
  $('dh').textContent=i==null?'Add to '+parse(k).getDate()+' '+MON[parse(k).getMonth()]:'Edit';$('f-title').value=x.t;$('f-kind').value=x.k;$('f-date').value=k;$('f-start').value=x.s;$('f-end').value=x.e;$('f-note').value=x.n||'';$('f-end').setCustomValidity('');
  $('f-del').style.display=i==null?'none':'';openDlg()}
 $('f-kind').onchange=()=>{const k=$('f-kind').value,t=$('f-title');if(!t.value||KS.some(z=>K[z][0]==t.value))t.value=K[k][0]};
